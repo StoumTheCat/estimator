@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Estimator Poker</title>
+    <link rel="stylesheet" href="/styles.css"/>
+    <script src="https://cdn.jsdelivr.net/npm/vue@3.5.13/dist/vue.global.prod.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@7/bundles/stomp.umd.min.js"></script>
+</head>
+<body>
+<div id="app">
+    <div class="container" v-if="!session.participantId">
+        <h1>Estimator Poker</h1>
+        <p class="hint">Вход без регистрации. Укажите ник и комнату.</p>
+        <form class="card" @submit.prevent="joinRoom">
+            <label>
+                Ник
+                <input id="nickname-input" v-model="login.nickname" maxlength="32" placeholder="Например, andrei" required/>
+            </label>
+            <label>
+                Комната
+                <input id="room-input" v-model="login.roomId" maxlength="64" placeholder="default"/>
+            </label>
+            <button id="join-room-btn" type="submit">Войти</button>
+        </form>
+    </div>
+
+    <div class="container" v-else>
+        <header class="header">
+            <div>
+                <h1 id="room-title">Комната: {{ activeRoom }}</h1>
+                <p class="hint">Участник: {{ me?.nickname || login.nickname }}</p>
+                <p class="hint room-link">{{ roomLink }}</p>
+            </div>
+            <div class="row gap">
+                <button id="copy-room-link-btn" @click="copyRoomLink">🔗 Копировать ссылку</button>
+                <button @click="claimHost" :disabled="isHost">👑 Взять корону</button>
+                <button class="danger" @click="leaveRoom">Выйти</button>
+            </div>
+        </header>
+
+        <section class="card" v-if="state.revealed">
+            <h2>Результаты</h2>
+            <div class="histogram-vertical" v-if="histogramEntries.length">
+                <div class="bar-col" v-for="item in histogramEntries" :key="item.value">
+                    <span class="bar-count">{{ item.count }}</span>
+                    <div class="bar-col-track">
+                        <div class="bar-col-fill" :style="{ height: `${item.percent}%` }"></div>
+                    </div>
+                    <span class="bar-label">{{ item.value }}</span>
+                </div>
+            </div>
+        </section>
+
+        <section class="card" v-if="state.activeTask">
+            <h2>Шкала оценок</h2>
+            <p><b>Текущая задача:</b> {{ state.activeTask.title }}</p>
+            <p>{{ state.activeTask.description }}</p>
+
+            <div class="cards">
+                <button
+                        v-for="value in state.scale"
+                        :key="value"
+                        @click="vote(value)"
+                        :class="{selected: myVote === value}"
+                        :disabled="state.revealed"
+                >
+                    {{ value }}
+                </button>
+            </div>
+
+            <div class="row gap wrap">
+                <button @click="reveal">Reveal</button>
+                <button @click="resetRound">Reset</button>
+                <template v-if="state.revealed && isHost">
+                    <select v-model="finalValue">
+                        <option disabled value="">Итоговая оценка</option>
+                        <option v-for="value in state.scale" :value="value">{{ value }}</option>
+                    </select>
+                    <button @click="finalizeRound" :disabled="!finalValue">Сохранить результат</button>
+                </template>
+            </div>
+        </section>
+
+        <section class="grid">
+            <article class="card">
+                <h2>Участники</h2>
+                <ul class="participants">
+                    <li v-for="p in state.participants" :key="p.participantId">
+                        <div class="participant-meta">
+                            <span>{{ p.nickname }} <b v-if="p.host">👑</b></span>
+                            <small v-if="state.revealed && state.votes[p.participantId]">
+                                Оценка: <b>{{ state.votes[p.participantId] }}</b>
+                            </small>
+                        </div>
+                        <span class="badge" :class="p.voted ? 'ok' : ''">{{ p.voted ? 'проголосовал' : 'думает' }}</span>
+                    </li>
+                </ul>
+            </article>
+
+            <article class="card">
+                <h2>Бэклог задач</h2>
+                <form class="row" @submit.prevent="addTask">
+                    <input v-model="newTask.title" placeholder="Название задачи" required maxlength="120"/>
+                    <button type="submit">Добавить</button>
+                </form>
+                <textarea v-model="newTask.description" placeholder="Описание" maxlength="2000"></textarea>
+                <ul class="tasks">
+                    <li v-for="t in state.tasks" :key="t.taskId" :class="{active: t.active}">
+                        <div>
+                            <b>{{ t.title }}</b>
+                            <small>{{ t.description }}</small>
+                            <small v-if="t.finalValue">Итог: {{ t.finalValue }}</small>
+                        </div>
+                        <div class="row gap">
+                            <span class="badge">{{ t.status }}</span>
+                            <button @click="activateTask(t.taskId)" :disabled="t.active || t.status==='ESTIMATED'">Выбрать</button>
+                        </div>
+                    </li>
+                </ul>
+            </article>
+        </section>
+
+        <section class="card">
+            <h2>История результатов</h2>
+            <ul class="results">
+                <li v-for="r in state.results" :key="r.resultId">
+                    <div>
+                        <b>{{ r.title }}</b>
+                        <small>{{ r.description }}</small>
+                    </div>
+                    <div class="row gap">
+                        <span class="badge ok">{{ r.finalValue }}</span>
+                        <small>{{ formatDate(r.savedAt) }}</small>
+                    </div>
+                </li>
+            </ul>
+        </section>
+    </div>
+</div>
+
+<script src="/app.js"></script>
+</body>
+</html>
