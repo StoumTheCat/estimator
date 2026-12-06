@@ -16,6 +16,8 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import java.time.Duration;
 import java.util.UUID;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @Tag("e2e")
@@ -56,5 +58,28 @@ class RoomJoinE2ETest {
 
         WebElement roomTitle = driver.findElement(By.id("room-title"));
         assertTrue(roomTitle.getText().toLowerCase().contains(room));
+    }
+
+    @Test
+    void remembersLoginInCookiesAndLetsInviteOverrideRoom() {
+        String home = "http://localhost:" + port + "/";
+        String room = "room-" + UUID.randomUUID().toString().substring(0, 8);
+        String nickname = "Алиса + =";
+        driver.get(home + "?room=" + room);
+        driver.findElement(By.id("nickname-input")).sendKeys(nickname);
+        driver.findElement(By.id("join-room-btn")).click();
+        driver.findElement(By.id("room-title"));
+
+        assertNotNull(driver.manage().getCookieNamed("estimator.nickname").getExpiry());
+        assertEquals(room, driver.manage().getCookieNamed("estimator.roomName").getValue());
+
+        driver.get(home);
+        assertEquals(nickname, driver.findElement(By.id("nickname-input")).getDomProperty("value"));
+        assertEquals(room, driver.findElement(By.id("room-input")).getDomProperty("value"));
+
+        driver.get(home + "?room=other-room");
+        assertEquals(nickname, driver.findElement(By.id("nickname-input")).getDomProperty("value"));
+        assertEquals("other-room", driver.findElement(By.id("room-input")).getDomProperty("value"));
+        assertEquals(room, driver.manage().getCookieNamed("estimator.roomName").getValue());
     }
 }

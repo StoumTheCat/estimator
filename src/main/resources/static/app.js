@@ -1,11 +1,34 @@
 const { createApp } = Vue;
 
+const nicknameCookie = "estimator.nickname";
+const roomCookie = "estimator.roomName";
+const preferencesMaxAge = 60 * 60 * 24 * 365;
+
+function readPreference(key) {
+    const prefix = `${key}=`;
+    const cookie = document.cookie.split(";").map(value => value.trim())
+        .find(value => value.startsWith(prefix));
+    if (!cookie) {
+        return "";
+    }
+    try {
+        return decodeURIComponent(cookie.slice(prefix.length));
+    } catch (_) {
+        return "";
+    }
+}
+
+function savePreference(key, value) {
+    const secure = window.location.protocol === "https:" ? "; Secure" : "";
+    document.cookie = `${key}=${encodeURIComponent(value)}; Max-Age=${preferencesMaxAge}; Path=/; SameSite=Lax${secure}`;
+}
+
 createApp({
     data() {
         return {
             login: {
-                nickname: "",
-                roomId: "default"
+                nickname: readPreference(nicknameCookie),
+                roomId: readPreference(roomCookie) || "default"
             },
             session: {
                 participantId: null
@@ -112,6 +135,8 @@ createApp({
                 const result = await this.api("/join", "POST", { nickname: this.login.nickname });
                 this.session.participantId = result.participantId;
                 this.applyState(result.state);
+                savePreference(nicknameCookie, this.login.nickname);
+                savePreference(roomCookie, result.state.roomId);
                 this.connectWs();
                 this.startPing();
             } catch (e) {
