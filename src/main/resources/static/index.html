@@ -45,7 +45,7 @@
             <h2>Результаты</h2>
             <div class="histogram-vertical" v-if="histogramEntries.length">
                 <div class="bar-col" v-for="item in histogramEntries" :key="item.value">
-                    <span class="bar-count">{{ item.count }}</span>
+                    <span class="bar-count">{{ item.percent }}%</span>
                     <div class="bar-col-track">
                         <div class="bar-col-fill" :style="{ height: `${item.percent}%` }"></div>
                     </div>

@@ -136,7 +136,6 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 
 .bar-col-fill {
     width: 100%;
-    min-height: 4px;
     background: linear-gradient(180deg, #22d3ee, #2563eb);
 }
 

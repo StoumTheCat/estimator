@@ -50,6 +50,7 @@ createApp({
                 description: ""
             },
             finalValue: "",
+            selectedVoteLocal: null,
             stompClient: null,
             pingTimer: null,
             error: null
@@ -75,15 +76,17 @@ createApp({
             return this.state.hostParticipantId === this.session.participantId;
         },
         myVote() {
-            return this.state.votes[this.session.participantId] || null;
+            if (this.state.revealed) {
+                return this.state.votes[this.session.participantId] || null;
+            }
+            return this.selectedVoteLocal;
         },
         histogramEntries() {
-            const entries = Object.entries(this.state.histogram || {});
-            const max = entries.reduce((acc, [, c]) => Math.max(acc, c), 0) || 1;
-            return entries.map(([value, count]) => ({
+            const histogram = this.state.histogram;
+            const totalVotes = Object.values(histogram).reduce((sum, count) => sum + count, 0);
+            return this.state.scale.map(value => ({
                 value,
-                count,
-                percent: Math.round((count / max) * 100)
+                percent: totalVotes > 0 ? Math.round(((histogram[value] || 0) / totalVotes) * 100) : 0
             }));
         }
     },
@@ -114,6 +117,11 @@ createApp({
             return response.status === 204 ? null : response.json();
         },
         applyState(state) {
+            const taskChanged = this.state.activeTask?.taskId !== state.activeTask?.taskId;
+            const me = state.participants.find(p => p.participantId === this.session.participantId);
+            if (taskChanged || !me?.voted) {
+                this.selectedVoteLocal = null;
+            }
             this.state = state;
             if (state.roomId) {
                 this.login.roomId = state.roomId;
@@ -153,6 +161,7 @@ createApp({
             this.stopPing();
             this.session.participantId = null;
             this.state.participants = [];
+            this.selectedVoteLocal = null;
         },
         async claimHost() {
             await this.safeAction(async () => {
@@ -188,6 +197,7 @@ createApp({
                     value
                 });
                 this.applyState(state);
+                this.selectedVoteLocal = value;
             });
         },
         async reveal() {
